@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Threat Console — Phishing Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#080b0f;
+    --panel:#10151c;
+    --panel-alt:#161d26;
+    --border:#232d3a;
+    --border-soft:#1b2330;
+    --text:#e8edf2;
+    --muted:#8494a6;
+    --muted-dim:#5c6a7a;
+    --safe:#34d399;
+    --safe-dim:#173327;
+    --warn:#f5b942;
+    --warn-dim:#332711;
+    --danger:#f0553f;
+    --danger-dim:#331813;
+    --scan:#5ea8ff;
+    --scan-dim:#0f2438;
+    --mono:'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans:'Inter', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -5%, rgba(94,168,255,0.07), transparent),
+      radial-gradient(ellipse 700px 500px at 100% 10%, rgba(240,85,63,0.05), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.5;
+    min-height:100vh;
+    padding-bottom:80px;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}
+  }
+
+  /* ===== Header ===== */
+  header{
+    max-width:960px; margin:0 auto; padding:56px 24px 32px;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .eyebrow{
+    display:flex; align-items:center; gap:10px;
+    font-family:var(--mono); font-size:12px; letter-spacing:0.18em;
+    color:var(--scan); text-transform:uppercase; margin-bottom:20px;
+  }
+  .eyebrow .dot{
+    width:7px; height:7px; border-radius:50%; background:var(--scan);
+    box-shadow:0 0 0 3px var(--scan-dim);
+    animation:pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.35;}}
+  h1{
+    font-size:clamp(32px,5vw,50px); font-weight:800; letter-spacing:-0.02em;
+    line-height:1.08; max-width:16ch;
+  }
+  h1 span{color:var(--muted);}
+  .sub{
+    color:var(--muted); font-size:16px; max-width:52ch; margin-top:16px;
+  }
+
+  main{max-width:960px; margin:0 auto; padding:0 24px;}
+
+  /* ===== Tabs ===== */
+  .tabbar{
+    display:inline-flex; gap:2px; background:var(--panel);
+    border:1px solid var(--border); border-radius:10px; padding:3px;
+    margin-top:36px;
+  }
+  .tabbar button{
+    font-family:var(--mono); font-size:13px; letter-spacing:0.04em;
+    color:var(--muted); background:transparent; border:none;
+    padding:9px 18px; border-radius:7px; cursor:pointer;
+    transition:background 0.15s, color 0.15s;
+  }
+  .tabbar button.active{background:var(--panel-alt); color:var(--text);}
+  .tabbar button:hover:not(.active){color:var(--text);}
+
+  /* ===== Input console ===== */
+  .console{
+    margin-top:18px; background:var(--panel);
+    border:1px solid var(--border); border-radius:14px;
+    overflow:hidden;
+  }
+  .console-bar{
+    display:flex; align-items:center; gap:7px;
+    padding:12px 16px; border-bottom:1px solid var(--border-soft);
+    background:var(--panel-alt);
+  }
+  .console-bar .dotc{width:9px; height:9px; border-radius:50%;}
+  .console-bar .c1{background:#f0553f55; border:1px solid #f0553f88;}
+  .console-bar .c2{background:#f5b94255; border:1px solid #f5b94288;}
+  .console-bar .c3{background:#34d39955; border:1px solid #34d39988;}
+  .console-bar .label{
+    font-family:var(--mono); font-size:11px; color:var(--muted-dim);
+    margin-left:8px; letter-spacing:0.05em;
+  }
+  .console-body{padding:20px;}
+  .prompt-row{
+    display:flex; align-items:center; gap:10px;
+    background:var(--bg); border:1px solid var(--border);
+    border-radius:9px; padding:0 4px 0 16px;
+    transition:border-color 0.15s;
+  }
+  .prompt-row:focus-within{border-color:var(--scan);}
+  .prompt-row .caret{font-family:var(--mono); color:var(--scan); font-size:15px; user-select:none;}
+  .prompt-row input[type=text]{
+    flex:1; background:transparent; border:none; outline:none;
+    color:var(--text); font-family:var(--mono); font-size:15px; padding:15px 0;
+  }
+  .prompt-row input::placeholder{color:var(--muted-dim);}
+  textarea{
+    width:100%; background:var(--bg); border:1px solid var(--border);
+    border-radius:9px; color:var(--text); font-family:var(--mono);
+    font-size:13.5px; padding:16px; min-height:150px; resize:vertical;
+    outline:none; transition:border-color 0.15s; line-height:1.6;
+  }
+  textarea:focus{border-color:var(--scan);}
+  textarea::placeholder{color:var(--muted-dim);}
+
+  .btn{
+    font-family:var(--sans); font-weight:700; font-size:14px;
+    background:var(--scan); color:#06131f; border:none;
+    padding:12px 20px; border-radius:8px; cursor:pointer;
+    transition:filter 0.15s, transform 0.1s;
+  }
+  .btn:hover{filter:brightness(1.1);}
+  .btn:active{transform:scale(0.98);}
+  .btn-run{margin-left:6px;}
+  .btn-group{display:flex; gap:8px;}
+  .btn-ghost{
+    background:transparent; color:var(--muted); border:1px solid var(--border);
+    font-weight:600;
+  }
+  .btn-ghost:hover{filter:none; color:var(--text); border-color:var(--muted-dim); background:var(--panel-alt);}
+  .actions-row{display:flex; justify-content:space-between; align-items:center; margin-top:14px; flex-wrap:wrap; gap:10px;}
+  .samples{display:flex; gap:8px; flex-wrap:wrap;}
+  .sample-chip{
+    font-family:var(--mono); font-size:11.5px; color:var(--muted);
+    background:var(--panel-alt); border:1px solid var(--border);
+    padding:6px 11px; border-radius:20px; cursor:pointer;
+    transition:border-color 0.15s, color 0.15s;
+  }
+  .sample-chip:hover{border-color:var(--scan); color:var(--text);}
+
+  /* ===== Results ===== */
+  #results{display:none; margin-top:34px;}
+  #results.show{display:block; animation:rise 0.4s ease;}
+  @keyframes rise{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+  .verdict-panel{
+    display:flex; align-items:center; gap:22px; flex-wrap:wrap;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:14px; padding:24px 26px; position:relative; overflow:hidden;
+  }
+  .verdict-panel::before{
+    content:''; position:absolute; inset:0; opacity:0.5;
+    background:linear-gradient(120deg, var(--v-color-dim, transparent), transparent 45%);
+    pointer-events:none;
+  }
+  .verdict-badge{
+    font-family:var(--mono); font-weight:700; font-size:13px; letter-spacing:0.08em;
+    padding:9px 16px; border-radius:8px; white-space:nowrap;
+    background:var(--v-color-dim); color:var(--v-color); border:1px solid var(--v-color);
+  }
+  .score-wrap{flex:1; min-width:220px;}
+  .score-top{display:flex; justify-content:space-between; font-family:var(--mono); font-size:12px; color:var(--muted); margin-bottom:7px;}
+  .score-top b{color:var(--text); font-size:14px;}
+  .meter{height:8px; border-radius:5px; background:var(--panel-alt); overflow:hidden; border:1px solid var(--border-soft);}
+  .meter-fill{height:100%; border-radius:5px; width:0%; background:var(--v-color); transition:width 0.7s cubic-bezier(.2,.8,.2,1);}
+  .verdict-text{color:var(--muted); font-size:13.5px; max-width:340px;}
+  .ml-line{
+    width:100%; margin-top:14px; padding-top:14px; border-top:1px solid var(--border-soft);
+    font-family:var(--mono); font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .ml-line b{color:var(--scan);}
+  .ml-badge{
+    font-size:10px; letter-spacing:0.05em; text-transform:uppercase; padding:2px 8px;
+    border-radius:20px; border:1px solid var(--scan); color:var(--scan);
+  }
+
+  /* Recommendation / suggestion box */
+  .rec-box{
+    display:flex; gap:16px; align-items:flex-start;
+    background:var(--rec-dim, var(--panel)); border:1px solid var(--rec-color, var(--border));
+    border-radius:14px; padding:20px 22px; margin-top:14px;
+  }
+  .rec-icon{
+    width:38px; height:38px; border-radius:10px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:19px;
+    background:var(--rec-color); color:#06131f;
+  }
+  .rec-title{font-weight:800; font-size:16px; color:var(--rec-color); margin-bottom:4px;}
+  .rec-message{color:var(--muted); font-size:13.5px; max-width:65ch; margin-bottom:10px;}
+  .rec-actions{list-style:none; display:flex; flex-direction:column; gap:6px;}
+  .rec-actions li{
+    font-size:13px; color:var(--text); padding-left:18px; position:relative;
+  }
+  .rec-actions li::before{
+    content:'→'; position:absolute; left:0; color:var(--rec-color); font-weight:700;
+  }
+
+  /* Overview: plain-English summary + full detail grid */
+  .overview-section{margin-top:26px;}
+  .overview-box{
+    background:var(--panel); border:1px solid var(--border); border-radius:14px;
+    padding:22px 26px;
+  }
+  .overview-text{
+    color:var(--text); font-size:14.5px; line-height:1.65; max-width:70ch;
+  }
+  .overview-text b{color:var(--scan); font-weight:700;}
+  .sender-line{
+    font-size:13.5px; color:var(--muted); margin-bottom:12px; padding-bottom:12px;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .sender-line b{color:var(--text);}
+  .detail-grid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(190px,1fr));
+    gap:14px 22px; margin-top:20px;
+  }
+  .detail-item{min-width:0;}
+  .detail-label{
+    font-family:var(--mono); font-size:10px; letter-spacing:0.08em; text-transform:uppercase;
+    color:var(--muted-dim); margin-bottom:4px;
+  }
+  .detail-value{
+    font-family:var(--mono); font-size:13px; color:var(--text);
+    word-break:break-all; line-height:1.5;
+  }
+  .detail-value.pos{color:var(--safe);}
+  .detail-value.neg{color:var(--danger);}
+  .chip-list{display:flex; flex-wrap:wrap; gap:6px; margin-top:20px;}
+  .chip{
+    font-family:var(--mono); font-size:11.5px; color:var(--muted);
+    background:var(--panel-alt); border:1px solid var(--border-soft);
+    padding:4px 10px; border-radius:5px;
+  }
+  .chip b{color:var(--text);}
+
+  /* URL anatomy */
+  .anatomy-section{margin-top:26px;}
+  .section-title{
+    font-family:var(--mono); font-size:12px; letter-spacing:0.12em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:14px; display:flex; align-items:center; gap:8px;
+  }
+  .section-title::after{content:''; flex:1; height:1px; background:var(--border-soft);}
+  .anatomy-box{
+    background:var(--panel); border:1px solid var(--border); border-radius:14px;
+    padding:26px; overflow-x:auto;
+  }
+  .anatomy-row{display:flex; flex-wrap:wrap; align-items:flex-end; gap:0; font-family:var(--mono); font-size:15px;}
+  .seg{
+    display:flex; flex-direction:column; align-items:center; position:relative;
+    padding:0 2px 14px;
+  }
+  .seg .chunk{
+    padding:6px 8px; border-radius:5px; white-space:pre; color:var(--text);
+    border-bottom:2px solid var(--border-soft);
+  }
+  .seg.risk-danger .chunk{border-bottom-color:var(--danger); background:var(--danger-dim); color:#ffcfc6;}
+  .seg.risk-warn .chunk{border-bottom-color:var(--warn); background:var(--warn-dim); color:#ffe6ae;}
+  .seg .tag{
+    position:absolute; top:100%; margin-top:6px; font-size:9.5px; letter-spacing:0.04em;
+    color:var(--muted-dim); text-transform:uppercase; white-space:nowrap;
+  }
+  .seg.risk-danger .tag{color:var(--danger);}
+  .seg.risk-warn .tag{color:var(--warn);}
+
+  /* Findings list */
+  .findings-section{margin-top:26px;}
+  .finding-group-title{
+    font-family:var(--mono); font-size:11px; letter-spacing:0.08em; text-transform:uppercase;
+    color:var(--muted-dim); margin:20px 0 10px; padding-top:4px;
+  }
+  .finding-group-title:first-child{margin-top:0;}
+  .finding{
+    display:flex; gap:14px; align-items:flex-start;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:12px; padding:16px 18px; margin-bottom:10px;
+  }
+  .finding .icon{
+    width:26px; height:26px; border-radius:7px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; margin-top:1px;
+  }
+  .finding.danger .icon{background:var(--danger-dim); color:var(--danger);}
+  .finding.warn .icon{background:var(--warn-dim); color:var(--warn);}
+  .finding.safe .icon{background:var(--safe-dim); color:var(--safe);}
+  .finding-body{flex:1;}
+  .finding-head{display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap;}
+  .finding-head .label{font-weight:700; font-size:14.5px;}
+  .finding-head .weight{font-family:var(--mono); font-size:11px; color:var(--muted-dim); white-space:nowrap;}
+  .finding-detail{color:var(--muted); font-size:13.5px; margin-top:4px;}
+  .cat-tag{
+    display:inline-block; font-family:var(--mono); font-size:10px; letter-spacing:0.05em;
+    color:var(--muted-dim); border:1px solid var(--border-soft); border-radius:4px;
+    padding:1px 6px; margin-top:8px; text-transform:uppercase;
+  }
+
+  /* Email extracted links */
+  .extracted-links{margin-top:26px;}
+  .link-item{
+    font-family:var(--mono); font-size:12.5px; color:var(--scan);
+    background:var(--panel); border:1px solid var(--border); border-radius:8px;
+    padding:10px 14px; margin-bottom:8px; word-break:break-all; cursor:pointer;
+  }
+  .link-item:hover{border-color:var(--scan);}
+
+  footer{
+    max-width:960px; margin:60px auto 0; padding:24px; text-align:center;
+  }
+  .disclaimer{
+    font-size:12.5px; color:var(--muted-dim); max-width:60ch; margin:0 auto;
+    line-height:1.6;
+  }
+
+  .empty-hint{color:var(--muted-dim); font-size:13px; font-family:var(--mono); margin-top:10px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow"><span class="dot"></span>THREAT ANALYSIS CONSOLE</div>
+  <h1>Is this link<br><span>actually</span> safe?</h1>
+  <p class="sub">Paste a URL or a raw email and get a real-time, explainable risk breakdown — not just a Safe / Phishing label, but the exact signals that led there.</p>
+</header>
+
+<main>
+  <div class="tabbar">
+    <button class="active" data-tab="url">scan url</button>
+    <button data-tab="email">scan email</button>
+  </div>
+
+  <!-- URL console -->
+  <div class="console" id="url-console">
+    <div class="console-bar">
+      <span class="dotc c1"></span><span class="dotc c2"></span><span class="dotc c3"></span>
+      <span class="label">url-analyzer.sh</span>
+    </div>
+    <div class="console-body">
+      <div class="prompt-row">
+        <span class="caret">scan&gt;</span>
+        <input type="text" id="url-input" placeholder="paste a link, e.g. http://paypal-secure-login.verify-account.xyz" autocomplete="off">
+      </div>
+      <div class="actions-row">
+        <div class="samples">
+          <span class="sample-chip" data-sample="https://www.wikipedia.org/wiki/Phishing">try: wikipedia.org</span>
+          <span class="sample-chip" data-sample="http://secure-paypal.account-verify-login.xyz/update@confirm.com/signin.php?id=283910">try: suspicious sample</span>
+          <span class="sample-chip" data-sample="http://192.168.4.22:8080/wp-login/index.php">try: raw-IP sample</span>
+        </div>
+        <div class="btn-group">
+        <button class="btn btn-ghost" id="clear-url">Clear</button>
+        <button class="btn btn-run" id="run-url">Analyze →</button>
+        </div>
+      </div>
+      <div class="empty-hint">No data leaves your browser — every check runs locally.</div>
+    </div>
+  </div>
+
+  <!-- Email console -->
+  <div class="console" id="email-console" style="display:none;">
+    <div class="console-bar">
+      <span class="dotc c1"></span><span class="dotc c2"></span><span class="dotc c3"></span>
+      <span class="label">email-analyzer.sh</span>
+    </div>
+    <div class="console-body">
+      <textarea id="email-input" placeholder="Paste the raw email — headers (From:, Subject:) and body both help, e.g.&#10;&#10;From: PayPal Support <service@paypal-secure-alerts.com>&#10;Subject: Your account will be suspended in 24 hours&#10;&#10;Dear Customer, we detected unusual activity. Verify your identity immediately: http://paypal.com.verify-user.info/login"></textarea>
+      <div class="actions-row">
+        <div class="samples">
+          <span class="sample-chip" id="email-sample">load sample phishing email</span>
+        </div>
+        <div class="btn-group">
+        <button class="btn btn-ghost" id="clear-email">Clear</button>
+        <button class="btn btn-run" id="run-email">Analyze →</button>
+        </div>
+      </div>
+      <div class="empty-hint">No data leaves your browser — every check runs locally.</div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <section id="results">
+    <div class="verdict-panel" id="verdict-panel">
+      <div class="verdict-badge" id="verdict-badge">—</div>
+      <div class="score-wrap">
+        <div class="score-top"><span>Risk score</span><b id="score-num">0/100</b></div>
+        <div class="meter"><div class="meter-fill" id="meter-fill"></div></div>
+      </div>
+      <div class="verdict-text" id="verdict-text"></div>
+      <div class="ml-line" id="ml-line" style="display:none;"></div>
+    </div>
+
+    <div class="rec-box" id="rec-box">
+      <div class="rec-icon" id="rec-icon">—</div>
+      <div class="rec-body">
+        <div class="rec-title" id="rec-title"></div>
+        <div class="rec-message" id="rec-message"></div>
+        <ul class="rec-actions" id="rec-actions"></ul>
+      </div>
+    </div>
+
+    <div class="overview-section" id="overview-section" style="display:none;">
+      <div class="section-title">About This Link</div>
+      <div class="overview-box">
+        <div class="sender-line" id="sender-line" style="display:none;"></div>
+        <p class="overview-text" id="overview-text"></p>
+        <div class="detail-grid" id="detail-grid"></div>
+        <div class="chip-list" id="query-chips"></div>
+      </div>
+    </div>
+
+    <div class="anatomy-section" id="anatomy-section" style="display:none;">
+      <div class="section-title">URL Anatomy</div>
+      <div class="anatomy-box"><div class="anatomy-row" id="anatomy-row"></div></div>
+    </div>
+
+    <div class="extracted-links" id="extracted-links" style="display:none;">
+      <div class="section-title">Links found in this email</div>
+      <div id="links-list"></div>
+    </div>
+
+    <div class="findings-section">
+      <div class="section-title">Full analysis checklist</div>
+      <div id="findings-list"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p class="disclaimer">This is a heuristic, rule-based demonstration engine — it flags structural and linguistic red flags used by real phishing sites, but it is not a substitute for enterprise threat intelligence. When in doubt about a link, don't click it — navigate to the service directly instead.</p>
+</footer>
+
+<script>
+// ============ CONFIG ============
+const SUSPICIOUS_TLDS = ['zip','top','xyz','club','support','gq','tk','ml','cf','work','click','country','kim','men','loan','win','icu','rest','fit','cam','buzz','bid'];
+const SHORTENERS = ['bit.ly','tinyurl.com','t.co','goo.gl','ow.ly','is.gd','buff.ly','rebrand.ly','cutt.ly','shorturl.at'];
+const SUSPICIOUS_KEYWORDS = ['verify','update','secure','account','login','signin','confirm','suspend','banking','password','unlock','recover','billing','support'];
+const URGENCY_PHRASES = ['act now','account suspended','verify immediately','limited time','click here immediately','account will be closed','unusual activity','confirm your identity','within 24 hours','failure to comply','your account has been locked','urgent action required'];
+const CRED_REQUEST_PHRASES = ['enter your password','confirm your password','ssn','social security number','credit card number','cvv','pin number','one-time password','otp code','enter your otp'];
+const GENERIC_GREETINGS = ['dear customer','dear user','dear valued customer','dear account holder','dear member'];
+const DANGEROUS_SCHEMES = ['javascript:','data:','vbscript:','file:'];
+const DANGEROUS_EXT = /\.(exe|scr|bat|cmd|msi|apk|jar|vbs|ps1|jsx?)(\?|#|$)/i;
+const REDIRECT_PARAMS = ['url','redirect','redirecturl','next','dest','destination','continue','return','returnurl','target','out','u','r','goto'];
+const ATTACHMENT_RE = /\b[\w-]+\.(exe|scr|bat|cmd|msi|apk|jar|vbs|zip|rar|js|iso|docm|xlsm)\b/gi;
+const BRANDS = {
+  paypal:['paypal.com'], apple:['apple.com','icloud.com'], google:['google.com','gmail.com'],
+  microsoft:['microsoft.com','live.com','outlook.com','office.com'], amazon:['amazon.com','amazon.in'],
+  netflix:['netflix.com'], facebook:['facebook.com','fb.com'], instagram:['instagram.com'],
+  whatsapp:['whatsapp.com'], linkedin:['linkedin.com'], chase:['chase.com'], wellsfargo:['wellsfargo.com'],
+  hdfc:['hdfcbank.com'], icici:['icicibank.com'], sbi:['onlinesbi.sbi','sbi.co.in'], twitter:['twitter.com','x.com'],
+  dropbox:['dropbox.com'], adobe:['adobe.com']
+};
+
+// ============ ML MODEL (optional — loaded from model_weights.json if present) ============
+// Generated by train_model.py. Drop model_weights.json next to this file to enable it.
+let mlModel = null;
+fetch('model_weights.json')
+  .then(r => r.ok ? r.json() : null)
+  .then(data => { mlModel = data; if(data) console.log(`ML model loaded: trained on ${data.trained_on_rows} URLs, ${(data.test_accuracy*100).toFixed(1)}% test accuracy`); })
+  .catch(() => { mlModel = null; }); // no model file, or opened via file:// — heuristics still work standalone
+
+function shannonEntropy(s){
+  if(!s) return 0;
+  const counts = {};
+  for(const c of s) counts[c] = (counts[c]||0)+1;
+  let ent = 0;
+  for(const c in counts){ const p = counts[c]/s.length; ent -= p*Math.log2(p); }
+  return ent;
+}
+
+// Must produce features in the exact same order as FEATURE_NAMES in train_model.py
+function extractMLFeatures(rawUrl){
+  let url = rawUrl.trim();
+  if(!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) url = 'http://' + url;
+  let u;
+  try{ u = new URL(url); } catch(e){ u = new URL('http://invalid.invalid'); }
+  const host = u.hostname.toLowerCase();
+  const labels = host.split('.').filter(Boolean);
+  const path = u.pathname || '';
+  const lowerFull = url.toLowerCase();
+  const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(host);
+  const tld = labels.length ? labels[labels.length-1] : '';
+  const params = [...u.searchParams.entries()];
+  const hasRedirect = params.some(([k,v]) => REDIRECT_PARAMS.includes(k.toLowerCase()) && /^https?(:\/\/|%3a)/i.test(v));
+
+  return [
+    url.length,
+    (host.match(/\./g)||[]).length,
+    (host.match(/-/g)||[]).length,
+    (url.match(/@/g)||[]).length,
+    (url.match(/[0-9]/g)||[]).length,
+    Math.max(labels.length-2, 0),
+    ipv4 ? 1:0,
+    u.protocol==='https:' ? 1:0,
+    host.includes('xn--') ? 1:0,
+    SUSPICIOUS_TLDS.includes(tld) ? 1:0,
+    (SHORTENERS.some(s=>host===s||host.endsWith('.'+s))) ? 1:0,
+    SUSPICIOUS_KEYWORDS.filter(k=>lowerFull.includes(k)).length,
+    shannonEntropy(url),
+    path.length,
+    params.length,
+    hasRedirect ? 1:0,
+    (url.match(/%[0-9a-fA-F]{2}/g)||[]).length,
+    DANGEROUS_EXT.test(path) ? 1:0,
+    host.length,
+  ];
+}
+
+// Returns a phishing probability 0..1, or null if no model has been loaded yet
+function mlPredict(rawUrl){
+  if(!mlModel || !rawUrl) return null;
+  const feats = extractMLFeatures(rawUrl);
+  let z = mlModel.bias;
+  for(let i=0;i<feats.length;i++) z += feats[i]*mlModel.weights[i];
+  return 1/(1+Math.exp(-z));
+}
+
+// ============ TABS ============
+document.querySelectorAll('.tabbar button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tabbar button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('url-console').style.display = tab==='url' ? 'block':'none';
+    document.getElementById('email-console').style.display = tab==='email' ? 'block':'none';
+  });
+});
+
+document.querySelectorAll('.sample-chip[data-sample]').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.getElementById('url-input').value = chip.dataset.sample;
+    runURLAnalysis(chip.dataset.sample);
+  });
+});
+document.getElementById('email-sample').addEventListener('click', ()=>{
+  const sample = `From: PayPal Support <service@paypal-secure-alerts.com>
+Subject: Your account will be suspended in 24 hours
+
+Dear Customer,
+
+We detected unusual activity on your account. Failure to comply will result in permanent suspension. Please verify your identity immediately by confirming your password and OTP code here:
+
+http://paypal.com.verify-user-secure.info/login.php?id=88213
+
+Regards,
+PayPal Security Team`;
+  document.getElementById('email-input').value = sample;
+  runEmailAnalysis(sample);
+});
+
+document.getElementById('run-url').addEventListener('click', ()=> runURLAnalysis(document.getElementById('url-input').value));
+document.getElementById('url-input').addEventListener('keydown', e=>{ if(e.key==='Enter') runURLAnalysis(e.target.value); });
+document.getElementById('run-email').addEventListener('click', ()=> runEmailAnalysis(document.getElementById('email-input').value));
+
+function hideResults(){
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('extracted-links').style.display = 'none';
+}
+document.getElementById('clear-url').addEventListener('click', ()=>{
+  document.getElementById('url-input').value = '';
+  hideResults();
+  document.getElementById('url-input').focus();
+});
+document.getElementById('clear-email').addEventListener('click', ()=>{
+  document.getElementById('email-input').value = '';
+  hideResults();
+  document.getElementById('email-input').focus();
+});
+
+// ============ CORE URL HEURISTICS ============
+function parseSafe(raw){
+  let str = raw.trim();
+  // Only assume http:// when there's no scheme at all — preserves javascript:, data:, mailto:, ftp:, etc.
+  if(!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(str)) str = 'http://' + str;
+  try{ return new URL(str); } catch(e){ return null; }
+}
+
+function check(findings, triggered, opts){
+  if(triggered){
+    findings.push({label:opts.failLabel, detail:opts.failDetail, weight:opts.weight, severity:opts.severity||'warn', cat:opts.cat});
+  } else {
+    findings.push({label:opts.passLabel, detail:opts.passDetail, weight:0, severity:'safe', cat:opts.cat});
+  }
+}
+
+function analyzeURLString(raw){
+  const findings = [];
+  const original = raw.trim();
+  const u = parseSafe(original);
+  if(!u){
+    findings.push({label:'Could not parse as a URL', detail:'The text entered is not a well-formed link.', weight:0, severity:'warn', cat:'Structural'});
+    return {score:0, findings, url:null};
+  }
+  const host = u.hostname.toLowerCase();
+  const hasAt = original.includes('@');
+  const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+  const labels = host.split('.');
+  const tld = labels[labels.length-1];
+  const lowerFull = original.toLowerCase();
+  const hyphenCount = (host.match(/-/g)||[]).length;
+  const pctCount = (original.match(/%[0-9a-fA-F]{2}/g)||[]).length;
+  const hitKeywords = SUSPICIOUS_KEYWORDS.filter(k=>lowerFull.includes(k));
+
+  check(findings, u.protocol !== 'https:', {cat:'Structural', weight:8, severity:'warn',
+    failLabel:'No HTTPS encryption', failDetail:'The connection is not encrypted, so any data submitted could be intercepted in transit.',
+    passLabel:'Uses HTTPS encryption', passDetail:'The connection is encrypted end-to-end, which protects any data submitted from being read in transit.'});
+
+  check(findings, ipv4.test(host), {cat:'Structural', weight:25, severity:'danger',
+    failLabel:'Raw IP address instead of a domain', failDetail:'Legitimate services almost never link to a bare IP address — this is a common way to dodge domain-based blacklists.',
+    passLabel:'Uses a real domain name, not a raw IP', passDetail:'The link resolves through a registered domain rather than a bare IP address, which is what legitimate sites normally do.'});
+
+  check(findings, hasAt, {cat:'Deceptive technique', weight:30, severity:'danger',
+    failLabel:'"@" symbol in the URL', failDetail:'Everything before an "@" is ignored by the browser — attackers use this to make a link look like it points to a trusted site while it actually goes elsewhere.',
+    passLabel:'No "@" redirect trick found', passDetail:'The URL doesn\'t contain the "@" pattern attackers use to disguise the real destination.'});
+
+  check(findings, host.includes('xn--'), {cat:'Deceptive technique', weight:20, severity:'danger',
+    failLabel:'Punycode / encoded characters in domain', failDetail:'This can be used to register look-alike domains with foreign characters that visually mimic a trusted brand (a homograph attack).',
+    passLabel:'Domain uses standard characters', passDetail:'No punycode or homograph-style character encoding was found in the domain.'});
+
+  check(findings, hyphenCount >= 2, {cat:'Deceptive technique', weight:10, severity:'warn',
+    failLabel:`Domain contains ${hyphenCount} hyphens`, failDetail:'Heavily hyphenated domains (e.g. "secure-paypal-login-verify.com") are frequently used to string brand names together in a fake domain.',
+    passLabel:'Clean domain name', passDetail:'The domain doesn\'t chain together multiple hyphens the way many impersonation domains do.'});
+
+  check(findings, labels.length >= 5, {cat:'Deceptive technique', weight:15, severity:'warn',
+    failLabel:'Unusually deep subdomain chain', failDetail:`"${host}" has ${labels.length} parts. Extra subdomains are often used to bury the real domain and push a brand name earlier in the string.`,
+    passLabel:'Normal subdomain structure', passDetail:'The domain has a typical, shallow structure rather than a long chain of subdomains.'});
+
+  check(findings, SUSPICIOUS_TLDS.includes(tld), {cat:'Reputation signal', weight:15, severity:'warn',
+    failLabel:`Uncommon top-level domain ".${tld}"`, failDetail:'This TLD is inexpensive and loosely regulated, making it disproportionately popular with short-lived phishing campaigns.',
+    passLabel:`Common top-level domain ".${tld}"`, passDetail:'This is a widely-used, well-established TLD rather than one favored by short-lived phishing campaigns.'});
+
+  check(findings, original.length > 75, {cat:'Structural', weight:8, severity:'warn',
+    failLabel:'Unusually long URL', failDetail:`The link is ${original.length} characters long. Excessive length is often used to hide the true destination past what a user will read.`,
+    passLabel:'Reasonable URL length', passDetail:`At ${original.length} characters, the link is short enough to read and verify at a glance.`});
+
+  check(findings, SHORTENERS.some(s=>host===s || host.endsWith('.'+s)), {cat:'Deceptive technique', weight:12, severity:'warn',
+    failLabel:'URL shortening service detected', failDetail:'Shorteners hide the real destination domain until after the link is clicked.',
+    passLabel:'Not a URL shortener', passDetail:'The real destination domain is visible directly in the link rather than hidden behind a shortener.'});
+
+  check(findings, !!(u.port && !['80','443',''].includes(u.port)), {cat:'Structural', weight:10, severity:'warn',
+    failLabel:`Non-standard port (:${u.port})`, failDetail:'Legitimate consumer-facing sites almost always run on the default web ports.',
+    passLabel:'Standard web port', passDetail:'The link uses the default port for its protocol, as legitimate sites normally do.'});
+
+  check(findings, u.pathname.includes('//'), {cat:'Deceptive technique', weight:10, severity:'warn',
+    failLabel:'Double slash inside the path', failDetail:'This can be used as an open-redirect trick to send visitors to a second, unrelated destination.',
+    passLabel:'No redirect pattern in the path', passDetail:'The path doesn\'t contain the double-slash pattern sometimes used for open-redirect tricks.'});
+
+  check(findings, pctCount > 3, {cat:'Structural', weight:10, severity:'warn',
+    failLabel:`Heavy character-encoding (${pctCount} encoded characters)`, failDetail:'Large amounts of percent-encoding are sometimes used to obscure keywords or characters from a quick visual read.',
+    passLabel:'Minimal character-encoding', passDetail:'The link doesn\'t rely on heavy percent-encoding to obscure its contents.'});
+
+  if(hitKeywords.length){
+    const w = Math.min(hitKeywords.length*6, 22);
+    findings.push({label:`Credential-related keywords: ${hitKeywords.slice(0,4).join(', ')}${hitKeywords.length>4?'…':''}`, detail:'Words like these are commonly stuffed into phishing links to create a false sense of urgency or legitimacy.', weight:w, severity:'warn', cat:'Content signal'});
+  } else {
+    findings.push({label:'No urgency or credential-bait keywords', detail:'The link text doesn\'t contain words like "verify", "login", or "suspend" that phishing links commonly lean on.', weight:0, severity:'safe', cat:'Content signal'});
+  }
+
+  check(findings, DANGEROUS_SCHEMES.includes(u.protocol), {cat:'Deceptive technique', weight:40, severity:'danger',
+    failLabel:`Dangerous scheme "${u.protocol}"`, failDetail:'This runs code or loads raw content directly instead of opening a normal webpage — legitimate links never use this.',
+    passLabel:'Uses a standard, navigable scheme', passDetail:'The link uses an ordinary web scheme rather than one that executes code directly.'});
+
+  check(findings, DANGEROUS_EXT.test(u.pathname), {cat:'Structural', weight:20, severity:'danger',
+    failLabel:'Links straight to an executable file', failDetail:'Opening this would download and could run a program on your device — a common way phishing links deliver malware.',
+    passLabel:'Doesn\'t link to an executable file', passDetail:'The path doesn\'t point directly at a program or script file type.'});
+
+  let redirectHit = false;
+  for(const [key,val] of u.searchParams.entries()){
+    if(REDIRECT_PARAMS.includes(key.toLowerCase()) && /^https?(:\/\/|%3a)/i.test(val)){
+      findings.push({label:`Redirect parameter "${key}" hides a second URL`, detail:`This link points to "${host}" but its "${key}" parameter silently forwards you somewhere else — used to make a malicious destination look trusted.`, weight:18, severity:'warn', cat:'Deceptive technique'});
+      redirectHit = true;
+      break;
+    }
+  }
+  if(!redirectHit){
+    findings.push({label:'No hidden redirect parameters', detail:'None of the link\'s query parameters silently forward to a different URL.', weight:0, severity:'safe', cat:'Deceptive technique'});
+  }
+
+  let brandHit = false;
+  for(const brand in BRANDS){
+    if(lowerFull.includes(brand)){
+      const legit = BRANDS[brand];
+      const matchesLegit = legit.some(d=> host===d || host.endsWith('.'+d));
+      if(!matchesLegit){
+        findings.push({label:`Mentions "${brand}" but the domain isn't ${legit[0]}`, detail:`The link references the "${brand}" brand, but the actual domain being visited is "${host}" — a classic brand-impersonation pattern.`, weight:30, severity:'danger', cat:'Reputation signal'});
+        brandHit = true;
+      } else {
+        findings.push({label:`Domain matches the "${brand}" brand it references`, detail:`"${host}" is a genuine ${legit[0]} domain, so the brand reference lines up with where the link actually goes.`, weight:0, severity:'safe', cat:'Reputation signal'});
+        brandHit = true;
+      }
+      break;
+    }
+  }
+  if(!brandHit){
+    findings.push({label:'No brand name referenced in the URL', detail:'The link doesn\'t invoke a recognizable brand name, so there\'s no brand-impersonation pattern to check.', weight:0, severity:'safe', cat:'Reputation signal'});
+  }
+
+  let score = findings.reduce((s,f)=>s+f.weight, 0);
+  score = Math.min(100, score);
+  return {score, findings, url:u};
+}
+
+// ============ RENDER ============
+function classify(score){
+  if(score >= 55) return {label:'PHISHING', color:'var(--danger)', dim:'var(--danger-dim)', text:'Multiple strong deception signals detected. Treat this as malicious — do not enter any information, and don\'t click through.'};
+  if(score >= 25) return {label:'SUSPICIOUS', color:'var(--warn)', dim:'var(--warn-dim)', text:'Some red flags present. Verify the sender or destination through an official channel before trusting this.'};
+  return {label:'LIKELY SAFE', color:'var(--safe)', dim:'var(--safe-dim)', text:'No significant red flags found in this heuristic scan. Still, always double-check before entering credentials.'};
+}
+
+function esc(s){ return String(s).replace(/</g,'&lt;'); }
+
+function buildNarrative(u, findings){
+  const dangerCount = findings.filter(f=>f.severity==='danger').length;
+  const warnCount = findings.filter(f=>f.severity==='warn').length;
+  const host = u.hostname;
+  const labels = host.split('.').filter(Boolean);
+  const isIP = /^(\d{1,3}\.){3}\d{1,3}$/.test(host);
+  const domain = (!isIP && labels.length>=2) ? labels.slice(-2).join('.') : host;
+  const sub = (!isIP && labels.length>2) ? labels.slice(0,-2).join('.') : null;
+  const scheme = u.protocol.replace(':','');
+
+  let s = `This is a <b>${esc(scheme)}</b> link`;
+  if(DANGEROUS_SCHEMES.includes(u.protocol)){
+    s += ` — this scheme runs directly in the browser rather than opening a normal webpage, which is unusual and risky on its own.`;
+  } else if(u.protocol === 'mailto:'){
+    s += ` that opens an email draft addressed to <b>${esc(u.pathname)}</b>.`;
+  } else {
+    s += ` pointing to `;
+    s += isIP ? `the raw IP address <b>${esc(host)}</b>` : `the domain <b>${esc(domain)}</b>`;
+    if(sub) s += `, sitting behind the subdomain "<b>${esc(sub)}</b>"`;
+    s += `. `;
+    s += `It's ${u.href.length} characters long`;
+    s += u.protocol==='https:' ? ' and is encrypted with HTTPS' : ', and is <b>not encrypted</b> (plain HTTP)';
+    s += '. ';
+  }
+  if(dangerCount || warnCount){
+    s += ` The scan found <b>${dangerCount} serious</b> and <b>${warnCount} minor</b> warning sign${(dangerCount+warnCount)===1?'':'s'} typically associated with phishing.`;
+  } else {
+    s += ` The scan didn't find any of the structural or wording patterns commonly seen in phishing links.`;
+  }
+  return s;
+}
+
+function renderOverview(u, findings, emailMeta){
+  const section = document.getElementById('overview-section');
+  const senderLine = document.getElementById('sender-line');
+  const detailGrid = document.getElementById('detail-grid');
+  const chips = document.getElementById('query-chips');
+  detailGrid.innerHTML = '';
+  chips.innerHTML = '';
+
+  if(!u && !emailMeta){ section.style.display = 'none'; return; }
+  section.style.display = 'block';
+
+  if(emailMeta){
+    senderLine.style.display = 'block';
+    senderLine.innerHTML = `Sender claims to be <b>${esc(emailMeta.fromDisplay||'unknown')}</b>` +
+      (emailMeta.fromEmail ? ` — sending address <b>${esc(emailMeta.fromEmail)}</b>` : ' — no sender address found') +
+      (emailMeta.replyEmail ? `, replies go to <b>${esc(emailMeta.replyEmail)}</b>` : '');
+  } else {
+    senderLine.style.display = 'none';
+  }
+
+  if(!u){
+    document.getElementById('overview-text').innerHTML = emailMeta
+      ? 'No link was found in this email to analyze in detail.'
+      : '';
+    return;
+  }
+
+  document.getElementById('overview-text').innerHTML = buildNarrative(u, findings);
+
+  const isIP = /^(\d{1,3}\.){3}\d{1,3}$/.test(u.hostname);
+  const labels = u.hostname.split('.').filter(Boolean);
+  const domain = (!isIP && labels.length>=2) ? labels.slice(-2).join('.') : u.hostname;
+  const sub = (!isIP && labels.length>2) ? labels.slice(0,-2).join('.') : '—';
+  const tld = (!isIP && labels.length) ? labels[labels.length-1] : '—';
+  const usesShortener = SHORTENERS.some(s=>u.hostname===s || u.hostname.endsWith('.'+s));
+
+  const rows = [
+    ['Full URL', u.href, null],
+    ['Protocol', u.protocol.replace(':',''), u.protocol==='https:' ? 'pos' : (u.protocol==='http:' ? 'neg' : 'neg')],
+    ['Domain', isIP ? '(none — raw IP)' : domain, null],
+    ['Subdomain(s)', sub, sub!=='—' ? 'neg' : null],
+    ['TLD', tld, SUSPICIOUS_TLDS.includes(tld) ? 'neg' : null],
+    ['Path', u.pathname || '/', null],
+    ['Port', u.port || (u.protocol==='https:' ? '443 (default)' : '80 (default)'), null],
+    ['Character length', String(u.href.length), u.href.length>75 ? 'neg' : null],
+    ['Uses raw IP address', isIP ? 'Yes' : 'No', isIP ? 'neg':'pos'],
+    ['Uses URL shortener', usesShortener ? 'Yes' : 'No', usesShortener ? 'neg':'pos'],
+    ['Punycode / encoded domain', u.hostname.includes('xn--') ? 'Yes' : 'No', u.hostname.includes('xn--') ? 'neg':'pos'],
+  ];
+  rows.forEach(([label,value,cls])=>{
+    const div = document.createElement('div');
+    div.className = 'detail-item';
+    div.innerHTML = `<div class="detail-label">${label}</div><div class="detail-value ${cls||''}">${esc(value)}</div>`;
+    detailGrid.appendChild(div);
+  });
+
+  const params = [...u.searchParams.entries()];
+  if(params.length){
+    params.forEach(([k,v])=>{
+      const span = document.createElement('span');
+      span.className = 'chip';
+      span.innerHTML = `<b>${esc(k)}</b>=${esc(v.length>40 ? v.slice(0,40)+'…' : v)}`;
+      chips.appendChild(span);
+    });
+  }
+}
+
+function buildRecommendation(score, isEmail){
+  if(score >= 55){
+    return {
+      color:'var(--danger)', dim:'var(--danger-dim)', icon:'⛔',
+      title: isEmail ? 'Don\'t open, click, or reply' : 'Don\'t open or use this link',
+      message: isEmail
+        ? 'This message shows strong signs of phishing. Treat every link and attachment in it as unsafe.'
+        : 'This link shows strong signs of phishing. Treat it as unsafe.',
+      actions: isEmail
+        ? ['Don\'t click any link or open any attachment in this email', 'Don\'t reply — it may confirm your address is active', 'Report it as phishing/spam in your mail client', 'If you already entered details, change that password now and enable 2FA']
+        : ['Don\'t enter any password, OTP, or personal details here', 'Close the tab instead of exploring further', 'Go to the official site by typing the address yourself', 'Report the link to your email/security team if it arrived by message']
+    };
+  }
+  if(score >= 25){
+    return {
+      color:'var(--warn)', dim:'var(--warn-dim)', icon:'⚠',
+      title: 'Proceed with caution — verify first',
+      message: isEmail
+        ? 'This email has some warning signs. Confirm it\'s genuine before trusting any link or request inside it.'
+        : 'This link has some warning signs. Confirm the destination before trusting it.',
+      actions: isEmail
+        ? ['Contact the organization directly using a known number or their official site — not links in this email', 'Don\'t enter credentials via this email\'s links', 'Check the full sender address, not just the display name']
+        : ['Type the site\'s address manually instead of clicking through', 'Check the domain carefully for typos or extra words', 'Avoid entering login details until you\'re sure']
+    };
+  }
+  return {
+    color:'var(--safe)', dim:'var(--safe-dim)', icon:'✓',
+    title: isEmail ? 'Looks safe to open' : 'Looks safe to open or use',
+    message: isEmail
+      ? 'No significant phishing indicators were found in this message.'
+      : 'No significant phishing indicators were found in this link.',
+    actions: ['Still avoid entering sensitive info if anything feels off', isEmail ? 'Check the sender\'s full address before trusting attachments' : 'Hover over the link to confirm the destination before clicking', 'When in doubt, verify through the official site or app directly']
+  };
+}
+
+function renderRecommendation(score, isEmail){
+  const box = document.getElementById('rec-box');
+  const rec = buildRecommendation(score, isEmail);
+  box.style.setProperty('--rec-color', rec.color);
+  box.style.setProperty('--rec-dim', rec.dim);
+  document.getElementById('rec-icon').textContent = rec.icon;
+  document.getElementById('rec-title').textContent = rec.title;
+  document.getElementById('rec-message').textContent = rec.message;
+  const list = document.getElementById('rec-actions');
+  list.innerHTML = '';
+  rec.actions.forEach(a=>{
+    const li = document.createElement('li');
+    li.textContent = a;
+    list.appendChild(li);
+  });
+}
+
+function renderResults({score, findings}, urlObj, emailMeta, isEmail){
+  const results = document.getElementById('results');
+  results.classList.add('show');
+  const v = classify(score);
+  const panel = document.getElementById('verdict-panel');
+  panel.style.setProperty('--v-color', v.color);
+  panel.style.setProperty('--v-color-dim', v.dim);
+  document.getElementById('verdict-badge').textContent = v.label;
+  document.getElementById('score-num').textContent = score + '/100';
+  document.getElementById('verdict-text').textContent = v.text;
+  requestAnimationFrame(()=>{ document.getElementById('meter-fill').style.width = score + '%'; });
+
+  // Optional ML prediction (only if model_weights.json was loaded)
+  const mlLine = document.getElementById('ml-line');
+  if(mlModel && urlObj && urlObj.hostname){
+    const p = mlPredict(urlObj.href);
+    const pct = Math.round(p*100);
+    const verdict = p >= 0.5 ? 'phishing' : 'legitimate';
+    mlLine.style.display = 'flex';
+    mlLine.innerHTML = `<span class="ml-badge">ML model</span> <b>${pct}%</b> phishing probability (predicts <b>${verdict}</b>) — trained on ${mlModel.trained_on_rows.toLocaleString()} URLs, ${(mlModel.test_accuracy*100).toFixed(1)}% test accuracy`;
+  } else {
+    mlLine.style.display = 'none';
+  }
+
+  renderRecommendation(score, !!isEmail);
+
+  // plain-English overview + full detail grid
+  renderOverview(urlObj, findings, emailMeta);
+
+  // findings list — split into issues vs passed checks for a complete picture either way
+  const list = document.getElementById('findings-list');
+  list.innerHTML = '';
+  const issues = findings.filter(f=>f.severity!=='safe');
+  const passed = findings.filter(f=>f.severity==='safe');
+
+  function renderGroup(items, heading){
+    if(!items.length) return;
+    const h = document.createElement('div');
+    h.className = 'finding-group-title';
+    h.textContent = `${heading} (${items.length})`;
+    list.appendChild(h);
+    items.forEach(f=>{
+      const div = document.createElement('div');
+      div.className = 'finding ' + f.severity;
+      const icon = f.severity==='danger' ? '⛔' : (f.severity==='warn' ? '⚠' : '✓');
+      div.innerHTML = `<div class="icon">${icon}</div><div class="finding-body">
+        <div class="finding-head"><span class="label">${esc(f.label)}</span>${f.weight ? `<span class="weight">+${f.weight} risk pts</span>` : ''}</div>
+        <div class="finding-detail">${esc(f.detail)}</div>
+        <div class="cat-tag">${esc(f.cat)}</div>
+      </div>`;
+      list.appendChild(div);
+    });
+  }
+
+  renderGroup(issues.sort((a,b)=>b.weight-a.weight), '⚠ Issues found');
+  renderGroup(passed, '✓ Passed checks');
+
+  // anatomy — only for links with a real host (skip javascript:/data:/mailto:)
+  const anatomySection = document.getElementById('anatomy-section');
+  if(urlObj && urlObj.hostname){
+    anatomySection.style.display = 'block';
+    renderAnatomy(urlObj, findings);
+  } else {
+    anatomySection.style.display = 'none';
+  }
+
+  results.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function riskClassFor(text, findings){
+  const t = text.toLowerCase();
+  for(const f of findings){
+    if(f.severity==='danger' && (f.detail.toLowerCase().includes(t) || f.label.toLowerCase().includes(t))) return 'risk-danger';
+  }
+  for(const f of findings){
+    if(f.severity==='warn' && (f.detail.toLowerCase().includes(t) || f.label.toLowerCase().includes(t))) return 'risk-warn';
+  }
+  return '';
+}
+
+function renderAnatomy(u, findings){
+  const row = document.getElementById('anatomy-row');
+  row.innerHTML = '';
+  const hasAtRisk = findings.some(f=>f.label.includes('@'));
+  const ipRisk = findings.some(f=>f.label.includes('IP address'));
+  const tldRisk = findings.some(f=>f.label.includes('top-level domain'));
+  const hyphenRisk = findings.some(f=>f.label.includes('hyphens'));
+  const brandRisk = findings.some(f=>f.label.includes('Mentions'));
+  const subRisk = findings.some(f=>f.label.includes('subdomain chain'));
+
+  const segs = [];
+  segs.push({text:u.protocol+'//', tag:'protocol', risk: findings.some(f=>f.label.includes('HTTPS'))?'risk-warn':''});
+  const labels = u.hostname.split('.');
+  if(labels.length > 2){
+    segs.push({text:labels.slice(0,-2).join('.')+'.', tag:'subdomain', risk: (subRisk||brandRisk) ? (subRisk?'risk-warn':'risk-danger') : ''});
+    segs.push({text:labels.slice(-2,-1)[0], tag:'domain', risk: (ipRisk||hyphenRisk||brandRisk) ? (ipRisk||brandRisk?'risk-danger':'risk-warn') : ''});
+    segs.push({text:'.'+labels.slice(-1)[0], tag:'tld', risk: tldRisk?'risk-warn':''});
+  } else {
+    segs.push({text:u.hostname, tag: ipRisk?'ip address':'domain', risk: ipRisk?'risk-danger':(hyphenRisk?'risk-warn':'')});
+  }
+  if(u.port) segs.push({text:':'+u.port, tag:'port', risk: findings.some(f=>f.label.includes('port'))?'risk-warn':''});
+  if(u.pathname && u.pathname!=='/') segs.push({text:u.pathname, tag:'path', risk: findings.some(f=>f.label.includes('Double slash')||f.label.includes('keywords'))?'risk-warn':''});
+  if(u.search) segs.push({text:u.search, tag:'query', risk: findings.some(f=>f.label.includes('encoding'))?'risk-warn':''});
+
+  segs.forEach(s=>{
+    const div = document.createElement('div');
+    div.className = 'seg ' + (s.risk||'');
+    div.innerHTML = `<span class="chunk">${s.text.replace(/</g,'&lt;')}</span><span class="tag">${s.tag}</span>`;
+    row.appendChild(div);
+  });
+}
+
+function runURLAnalysis(raw){
+  if(!raw || !raw.trim()) return;
+  const result = analyzeURLString(raw);
+  document.getElementById('extracted-links').style.display = 'none';
+  renderResults(result, result.url, null, false);
+}
+
+// ============ EMAIL ANALYSIS ============
+function extractURLs(text){
+  const re = /(https?:\/\/[^\s"'<>()]+)/gi;
+  return [...new Set(text.match(re) || [])];
+}
+
+function analyzeEmail(raw){
+  const findings = [];
+  const text = raw;
+  const lower = text.toLowerCase();
+
+  const fromMatch = text.match(/From:\s*(.+)/i);
+  let fromDisplay = null, fromEmail = null, fromDomain = null;
+  let brandCheckedForSender = false;
+  if(fromMatch){
+    const line = fromMatch[1].trim();
+    const emailMatch = line.match(/<?([\w.+-]+@[\w-]+\.[\w.-]+)>?/);
+    if(emailMatch) fromEmail = emailMatch[1].toLowerCase();
+    fromDisplay = line.replace(/<.*?>/,'').trim().toLowerCase();
+    if(fromEmail){
+      fromDomain = fromEmail.split('@')[1];
+      for(const brand in BRANDS){
+        if(fromDisplay.includes(brand)){
+          brandCheckedForSender = true;
+          const legit = BRANDS[brand];
+          if(!legit.some(d=>fromDomain===d || fromDomain.endsWith('.'+d))){
+            findings.push({label:`Sender name says "${brand}" but the email domain is "${fromDomain}"`, detail:'A mismatch between the claimed sender identity and the actual sending domain is one of the strongest phishing signals.', weight:30, severity:'danger', cat:'Sender spoofing'});
+          } else {
+            findings.push({label:`Sender domain matches the "${brand}" brand it claims`, detail:`"${fromDomain}" is a genuine ${legit[0]} domain, so the display name and sending address line up.`, weight:0, severity:'safe', cat:'Sender spoofing'});
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  // Reply-To pointing somewhere different from From — classic BEC/phishing move
+  const replyMatch = text.match(/Reply-To:\s*(.+)/i);
+  let replyEmail = null;
+  if(replyMatch){
+    const rm = replyMatch[1].match(/<?([\w.+-]+@[\w-]+\.[\w.-]+)>?/);
+    if(rm) replyEmail = rm[1].toLowerCase();
+    if(replyEmail && fromEmail && replyEmail.split('@')[1] !== fromDomain){
+      findings.push({label:`"Reply-To" domain differs from "From" domain`, detail:`Replies would silently go to "${replyEmail}" instead of the sender shown at the top — a common trick to intercept responses.`, weight:20, severity:'danger', cat:'Sender spoofing'});
+    }
+  }
+
+  // Mentions of a risky attachment
+  const attachHits = [...text.matchAll(ATTACHMENT_RE)].map(m=>m[0]);
+  if(attachHits.length){
+    findings.push({label:`Mentions a risky attachment: "${attachHits[0]}"`, detail:'This file type is commonly used to deliver malware when opened, especially when paired with urgent language.', weight:15, severity:'warn', cat:'Content signal'});
+  } else {
+    findings.push({label:'No risky attachment types mentioned', detail:'The message text doesn\'t reference executable, script, or archive file types commonly used to deliver malware.', weight:0, severity:'safe', cat:'Content signal'});
+  }
+
+  const urgencyHits = URGENCY_PHRASES.filter(p=>lower.includes(p));
+  if(urgencyHits.length){
+    findings.push({label:'Urgency / threat language', detail:`Phrases like "${urgencyHits[0]}" are designed to short-circuit careful reading and push quick action.`, weight:Math.min(urgencyHits.length*10,25), severity:'danger', cat:'Content signal'});
+  } else {
+    findings.push({label:'No urgency or threat language', detail:'The message doesn\'t lean on countdown timers, suspension threats, or similar pressure tactics.', weight:0, severity:'safe', cat:'Content signal'});
+  }
+  const credHits = CRED_REQUEST_PHRASES.filter(p=>lower.includes(p));
+  if(credHits.length){
+    findings.push({label:'Directly requests credentials or codes', detail:'Legitimate organizations essentially never ask you to type a password or one-time code into a link sent by email.', weight:25, severity:'danger', cat:'Content signal'});
+  } else {
+    findings.push({label:'Doesn\'t ask for passwords or codes', detail:'The message text doesn\'t directly request a password, PIN, or one-time code.', weight:0, severity:'safe', cat:'Content signal'});
+  }
+  const greetHits = GENERIC_GREETINGS.filter(p=>lower.includes(p));
+  if(greetHits.length){
+    findings.push({label:'Generic greeting instead of your name', detail:'Bulk phishing sends rarely have your real name, since the sender is targeting many inboxes at once.', weight:8, severity:'warn', cat:'Content signal'});
+  } else {
+    findings.push({label:'No generic bulk-mail greeting detected', detail:'The message doesn\'t open with a generic "Dear Customer"-style greeting typical of mass phishing sends.', weight:0, severity:'safe', cat:'Content signal'});
+  }
+
+  if(!fromMatch){
+    findings.push({label:'No "From" header found', detail:'Paste the full email header block (From, Reply-To, Subject) for a complete sender check.', weight:0, severity:'warn', cat:'Sender spoofing'});
+  } else if(!brandCheckedForSender){
+    findings.push({label:'Sender domain doesn\'t reference a known brand', detail:`No recognizable brand name appears in the sender's display name, so there's no impersonation pattern to check there.`, weight:0, severity:'safe', cat:'Sender spoofing'});
+  }
+  if(replyMatch && replyEmail && fromEmail && replyEmail.split('@')[1] === fromDomain){
+    findings.push({label:'"Reply-To" matches the sending domain', detail:'Replies go back to the same domain the message came from, with no silent redirection.', weight:0, severity:'safe', cat:'Sender spoofing'});
+  } else if(!replyMatch){
+    findings.push({label:'No separate "Reply-To" header', detail:'Replies would go directly to the From address — nothing to cross-check here.', weight:0, severity:'safe', cat:'Sender spoofing'});
+  }
+
+  const urls = extractURLs(text);
+  let bestURLResult = null;
+  urls.forEach(link=>{
+    const r = analyzeURLString(link);
+    if(!bestURLResult || r.score > bestURLResult.score) bestURLResult = r;
+  });
+  if(bestURLResult){
+    bestURLResult.findings.forEach(f=>{
+      findings.push({...f, label: `[link] ${f.label}`});
+    });
+  } else {
+    findings.push({label:'No links found in the message', detail:'The pasted text doesn\'t contain a clickable http/https link to analyze.', weight:0, severity:'safe', cat:'Content signal'});
+  }
+
+  let score = findings.reduce((s,f)=>s+f.weight,0);
+  score = Math.min(100, score);
+  return {score, findings, url: bestURLResult ? bestURLResult.url : null, urls,
+    emailMeta: (fromDisplay||fromEmail) ? {fromDisplay, fromEmail, fromDomain, replyEmail} : null};
+}
+
+function runEmailAnalysis(raw){
+  if(!raw || !raw.trim()) return;
+  const result = analyzeEmail(raw);
+  renderResults(result, result.url, result.emailMeta, true);
+
+  const linksSection = document.getElementById('extracted-links');
+  const linksList = document.getElementById('links-list');
+  linksList.innerHTML = '';
+  if(result.urls.length){
+    linksSection.style.display = 'block';
+    result.urls.forEach(u=>{
+      const div = document.createElement('div');
+      div.className = 'link-item';
+      div.textContent = u;
+      div.addEventListener('click', ()=>{
+        document.querySelector('.tabbar button[data-tab="url"]').click();
+        document.getElementById('url-input').value = u;
+        runURLAnalysis(u);
+      });
+      linksList.appendChild(div);
+    });
+  } else {
+    linksSection.style.display = 'none';
+  }
+}
+</script>
+</body>
+</html>
